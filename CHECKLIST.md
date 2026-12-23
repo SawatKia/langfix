@@ -165,7 +165,7 @@ Also try once: the grave key as language switch, Caps Lock on while typing Thai,
 
 ## P8 — Packaging, release, donations
 - [ ] P8.1 Name / repo / handle **[FORK]**
-- [ ] P8.2 Portable zip + installer + autostart
+- [~] P8.2 Portable zip + installer + autostart
 - [ ] P8.3 Signing route + SHA-256 hashes **[FORK]**
 - [ ] P8.4 Update check (notify only)
 - [ ] P8.5 README: install, privacy, AV FAQ, donations, pack guide
@@ -189,3 +189,4 @@ Format: `YYYY-MM-DD | task | result | note`
 - 2026-12-23 | P2.7 | differs from plan | tray, menu and notifications use Win32 directly, without `tray-icon` and `muda`. Fewer dependencies in a program that sees every key
 - 2026-12-23 | P2.2 | added | Thai Windows often switches language with the grave key, which then types nothing. LangFix reads that setting, so it does not delete one character too many
 - 2026-12-23 | P2.6 | question for the maintainer | `Shift+Enter` right after a word converts it, also when a new line was meant (LINE, Slack). Unavoidable in manual mode. Keep it as the default?
+- 2026-12-23 | P8.2 | part done early, asked by the maintainer | tray menu "Start by itself": at sign-in (Run entry), daily or once (scheduled task). `scripts\` has dev, test, build, install and update for Windows. Zip, MSI and uninstall are still open

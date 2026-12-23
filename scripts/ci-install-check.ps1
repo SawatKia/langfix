@@ -58,7 +58,7 @@ git -C $work -c user.name=ci -c user.email=ci@example.invalid commit -qam ci
 git -C $work push -q
 $before = Get-Content $config -Raw
 Push-Location $clone
-Run-Script '"scripts\update.bat"'
+Run-Script 'scripts\update.bat'
 Check 'the newest source is there' ((Get-Content README.md -Raw).TrimEnd().EndsWith('ci'))
 Pop-Location
 Check 'updated and running' ((Running).Count -eq 1 -and (Running)[0].Path -eq $exe)

@@ -10,7 +10,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use windows::core::{s, w, HSTRING};
-use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
@@ -212,8 +212,18 @@ impl Desk {
         unsafe {
             let window = GetParent(control).unwrap();
             if GetForegroundWindow() != window {
+                // Windows only lets the user bring a window to the front, so click it.
                 eprintln!("  (another window had come to the front)");
-                let _ = SetForegroundWindow(window);
+                let mut r = RECT::default();
+                GetWindowRect(control, &mut r).unwrap();
+                SetCursorPos(r.left + 200, r.top + 50).unwrap();
+                for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+                    let mi = MOUSEINPUT { dwFlags: flags, ..Default::default() };
+                    let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } };
+                    SendInput(&[input], size_of::<INPUT>() as i32);
+                    pump(50);
+                }
+                assert!(GetForegroundWindow() == window, "the test window is in front again");
             }
             let _ = SetFocus(Some(control));
         }
@@ -239,9 +249,13 @@ fn open_tray_menu() {
     // SAFETY: LangFix's own window, and the message its tray icon sends on a right click.
     unsafe {
         let tray = FindWindowW(w!("LangFix"), None).unwrap();
+        // A real click on the icon would allow LangFix to come to the front.
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
         PostMessageW(Some(tray), WM_APP + 1, WPARAM(0), LPARAM(WM_RBUTTONUP as isize)).unwrap();
+        pump(300);
+        assert!(FindWindowW(w!("#32768"), None).is_ok(), "the menu is open");
+        assert!(GetForegroundWindow() == tray, "the menu gets the keyboard");
     }
-    pump(300);
 }
 
 /// Wine's schtasks.exe hangs, so what needs it is only tested on Windows.

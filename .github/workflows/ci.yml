@@ -42,6 +42,7 @@ jobs:
         timeout-minutes: 5
         run: cargo test --locked -p lf-app --test end_to_end -- --ignored --nocapture
       - name: install.bat and update.bat
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/ci-install-check.ps1
 
