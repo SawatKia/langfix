@@ -1,0 +1,10 @@
+[package]
+name = "lf-rules"
+description = "rules.toml engine (stub until P6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]

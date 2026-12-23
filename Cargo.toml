@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/SawatKia/langfix"
+publish = false
+
+[workspace.dependencies]
+lf-layout = { path = "crates/lf-layout" }
+lf-config = { path = "crates/lf-config" }
+lf-hook = { path = "crates/lf-hook" }
+lf-inject = { path = "crates/lf-inject" }
+lf-ctx = { path = "crates/lf-ctx" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
