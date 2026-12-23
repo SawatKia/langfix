@@ -7,7 +7,7 @@ it does with them.
 forgotten when you click, press Enter, Tab, Esc or an arrow key, switch windows, or quit.
 
 **Stored on disk:** `%APPDATA%\LangFix\config.toml`, which holds your settings and nothing you
-typed.
+typed. If you choose that LangFix starts by itself, Windows also stores where `langfix.exe` is.
 
 **Sent anywhere:** nothing. LangFix has no network code, no telemetry and no update check.
 

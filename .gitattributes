@@ -1,0 +1,3 @@
+# Same bytes on every machine: some of these files are compiled into the program.
+* text=auto eol=lf
+*.bat text eol=crlf

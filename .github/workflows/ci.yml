@@ -22,11 +22,13 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v4
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p lf-app -p lf-cli
+      - run: call scripts\test.bat
+      - run: call scripts\build.bat
       - run: target\release\lf-cli.exe diagnose
       - uses: actions/upload-artifact@v4
         with:
@@ -34,12 +36,14 @@ jobs:
           path: |
             target/release/langfix.exe
             target/release/lf-cli.exe
-      # Needs a desktop session. Not known yet whether the hosted runner's one is enough, so a
-      # failure here does not fail the build.
+      - name: Scheduled start
+        run: cargo test --locked -p lf-app --bin langfix -- --ignored
       - name: End-to-end test
-        continue-on-error: true
         timeout-minutes: 5
         run: cargo test --locked -p lf-app --test end_to_end -- --ignored --nocapture
+      - name: install.bat and update.bat
+        shell: pwsh
+        run: ./scripts/ci-install-check.ps1
 
   tools:
     runs-on: ubuntu-latest

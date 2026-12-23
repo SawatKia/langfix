@@ -175,8 +175,63 @@ fn set_value_keeps_comments() {
     let new = set_value(DEFAULT_CONFIG, "hotkeys", "main", "RCtrl:tap").unwrap();
     assert_eq!(new, DEFAULT_CONFIG.replace("main = \"Shift+Enter\"\n", "main = \"RCtrl:tap\"\n"));
     assert_eq!(Config::parse(&new).unwrap().hotkeys.main, Some(t("RCtrl:tap")));
+    let windows = DEFAULT_CONFIG.replace('\n', "\r\n");
+    let new = set_value(&windows, "hotkeys", "main", "RCtrl:tap").unwrap();
+    assert_eq!(
+        new.replace("\r\n", "\n"),
+        DEFAULT_CONFIG.replace("Shift+Enter\"\n", "RCtrl:tap\"\n")
+    );
     let new = set_value("", "general", "enabled", false).unwrap();
     assert!(!Config::parse(&new).unwrap().general.enabled);
     let new = set_value("[general]\nenabled = true # mine\n", "general", "enabled", false).unwrap();
     assert_eq!(new, "[general]\nenabled = false # mine\n");
+}
+
+#[test]
+fn start_settings() {
+    let start = |s: &str| Config::parse(&format!("[start]\n{s}")).map(|c| c.start);
+    let time = Time { hour: 8, minute: 5 };
+    let date = Date { year: 2028, month: 2, day: 29 };
+    for (text, want) in [
+        ("", Start::Off),
+        ("when = \"Logon\"", Start::LogOn),
+        ("when = \"daily\"\ntime = \"8:05\"", Start::Daily(time)),
+        ("when = \"once\"\ntime = \"08:05\"\ndate = \"2028-02-29\"", Start::Once(date, time)),
+    ] {
+        assert_eq!(start(text).unwrap(), want);
+        // What the tray writes reads back the same.
+        let mut file = DEFAULT_CONFIG.to_string();
+        for (key, value) in want.settings() {
+            file = set_value(&file, "start", key, value).unwrap();
+        }
+        assert_eq!(Config::parse(&file).unwrap().start, want);
+    }
+    for (text, reason) in [
+        ("when = \"weekly\"", "weekly"),
+        ("when = \"daily\"", "is not a time"),
+        ("when = \"daily\"\ntime = \"24:00\"", "is not a time"),
+        ("when = \"daily\"\ntime = \"8:+5\"", "is not a time"),
+        ("when = \"once\"\ntime = \"08:00\"\ndate = \"2027-02-29\"", "no date"),
+        ("when = \"once\"\ntime = \"08:00\"\ndate = \"2570-01-01\"", "Write 2027"),
+        ("when = \"once\"\ntime = \"08:00\"\ndate = \"1/2/2027\"", "is not a date"),
+    ] {
+        let message = start(text).unwrap_err().message;
+        assert!(message.contains(reason), "{text}: {message}");
+    }
+}
+
+#[test]
+fn scheduled_task() {
+    let today = Date { year: 2026, month: 12, day: 23 };
+    let time = Time { hour: 8, minute: 30 };
+    let exe = r"C:\Tools & Co\langfix.exe";
+    assert_eq!(Start::Off.task_xml(exe, today), None);
+    assert_eq!(Start::LogOn.task_xml(exe, today), None);
+    let daily = Start::Daily(time).task_xml(exe, today).unwrap();
+    assert!(daily.contains("<StartBoundary>2026-12-23T08:30:00</StartBoundary>"));
+    assert!(daily.contains("<DaysInterval>1</DaysInterval>"));
+    assert!(daily.contains(r"<Command>C:\Tools &amp; Co\langfix.exe</Command>"));
+    let date = Date { year: 2027, month: 1, day: 5 };
+    let once = Start::Once(date, time).task_xml(exe, today).unwrap();
+    assert!(once.contains("<TimeTrigger><StartBoundary>2027-01-05T08:30:00<"));
 }

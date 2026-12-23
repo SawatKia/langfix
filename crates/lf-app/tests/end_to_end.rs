@@ -9,13 +9,16 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 use std::{env, fs};
-use windows::core::{w, HSTRING};
+use windows::core::{s, w, HSTRING};
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, WPARAM};
 use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// Name of the Run entry and scheduled task made by the test.
+const START_NAME: &str = "LangFix end-to-end test";
 const CF_UNICODETEXT: u32 = 13;
 
 /// name, virtual key, scan code, extended
@@ -177,6 +180,7 @@ impl Desk {
         desk.write_config("main = \"Shift+Enter\"", "");
         desk.app = Command::new(env!("CARGO_BIN_EXE_langfix"))
             .env("APPDATA", &home)
+            .env("LANGFIX_START_NAME", START_NAME)
             .spawn()
             .expect("langfix.exe starts");
         pump(1500);
@@ -229,6 +233,28 @@ impl Desk {
             assert!(!down, "{name} is stuck");
         }
     }
+}
+
+fn open_tray_menu() {
+    // SAFETY: LangFix's own window, and the message its tray icon sends on a right click.
+    unsafe {
+        let tray = FindWindowW(w!("LangFix"), None).unwrap();
+        PostMessageW(Some(tray), WM_APP + 1, WPARAM(0), LPARAM(WM_RBUTTONUP as isize)).unwrap();
+    }
+    pump(300);
+}
+
+/// Wine's schtasks.exe hangs, so what needs it is only tested on Windows.
+fn is_wine() -> bool {
+    // SAFETY: ntdll is always loaded, and the name is a static string.
+    unsafe {
+        GetModuleHandleW(w!("ntdll.dll"))
+            .is_ok_and(|ntdll| GetProcAddress(ntdll, s!("wine_get_version")).is_some())
+    }
+}
+
+fn succeeds(program: &str, args: &[&str]) -> bool {
+    Command::new(program).args(args).output().unwrap().status.success()
 }
 
 fn set_clipboard(items: &[(u32, Vec<u8>)]) {
@@ -375,12 +401,7 @@ fn end_to_end() {
     assert_eq!(text(d.secret), "abc");
 
     step("records a hotkey from the tray menu");
-    // SAFETY: LangFix's own window, and the message its tray icon sends on a right click.
-    unsafe {
-        let tray = FindWindowW(w!("LangFix"), None).unwrap();
-        PostMessageW(Some(tray), WM_APP + 1, WPARAM(0), LPARAM(WM_RBUTTONUP as isize)).unwrap();
-    }
-    pump(300);
+    open_tray_menu();
     press("h"); // Hotkey
     pump(100);
     press("r"); // Record another...
@@ -395,6 +416,26 @@ fn end_to_end() {
     press("RCtrl");
     press("RCtrl");
     d.expect("ฟิแ");
+
+    if !is_wine() {
+        step("chooses from the tray menu when to start by itself");
+        let run_key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        let in_run = || succeeds("reg", &["query", run_key, "/v", START_NAME]);
+        let in_tasks = || succeeds("schtasks", &["/Query", "/TN", START_NAME]);
+        for (key, saved, run, task) in [
+            ("s", "when = \"logon\"", true, false),
+            ("e", "when = \"daily\"", false, true),
+            ("d", "when = \"off\"", false, false),
+        ] {
+            open_tray_menu();
+            press("t"); // Start by itself...
+            pump(700);
+            press(key);
+            press("Enter");
+            wait_until(saved, || fs::read_to_string(&d.config).unwrap().contains(saved));
+            assert_eq!((in_run(), in_tasks()), (run, task), "{saved}");
+        }
+    }
 
     step("types nothing after it is switched off");
     d.write_config("main = \"Shift+Enter\"", "");

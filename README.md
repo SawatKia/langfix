@@ -4,7 +4,7 @@ Fixes text typed with the wrong keyboard language, Thai (Kedmanee) and English (
 
 You type `l;ylfu`, press the hotkey, and it becomes `สวัสดี`. Press again to get it back.
 
-**Status:** manual mode only, not yet tested on a real Windows PC. Automatic conversion comes
+**Status:** manual mode only, not yet tried with real apps or a Thai keyboard. Automatic conversion comes
 later, see [CHECKLIST.md](CHECKLIST.md).
 
 ## What it does now
@@ -14,17 +14,28 @@ later, see [CHECKLIST.md](CHECKLIST.md).
 - Leaves the key press to the app when there is nothing to convert.
 - Lets you pick the hotkey from the tray menu, or record your own.
 
-## Build and run
+## Install on Windows
 
-Needs [Rust](https://rustup.rs) on Windows.
+Needs [Rust](https://rustup.rs) and Git. No administrator needed. Double-click or run:
 
-```
-cargo build --release -p lf-app
-target\release\langfix.exe
-```
+| Script | What it does |
+|---|---|
+| `scripts\install.bat` | Fresh install: builds LangFix, installs it for your user with default settings, starts it |
+| `scripts\update.bat` | Gets the newest source and replaces the installed version. Keeps your settings |
+| `scripts\build.bat` | Only builds, into `target\release` |
+| `scripts\dev.bat` | Runs LangFix from source |
+| `scripts\test.bat` | Format check, lints and tests. `test.bat full` adds the tests that take over the keyboard |
+
+A fresh install sets your old settings aside as `config.old.toml`.
 
 LangFix has no window, only a tray icon. Right-click it for the menu. To check that Windows and
 LangFix agree on your keyboards, run `cargo run -p lf-cli -- diagnose`.
+
+## Starting by itself
+
+Tray menu, "Start by itself": when you sign in to Windows, every day at a time, or once on a date
+and time. LangFix must stay where it is for this to work, so install it first. If the PC was off or
+you were signed out at that time, Windows starts LangFix at the next chance.
 
 ## Hotkey
 
@@ -48,13 +59,9 @@ Nothing leaves your PC and nothing you type is stored. Details: [docs/PRIVACY.md
 
 ## Tests
 
-```
-cargo test --workspace
-cargo test -p lf-app --test end_to_end -- --ignored
-```
-
-The second one runs the real program against a real text box. It takes over the keyboard and
-clipboard for about 20 seconds, so don't type meanwhile.
+`scripts\test.bat`, or `cargo test --workspace` on any OS. `test.bat full` also runs the real program
+against a real text box. It takes over the keyboard and clipboard for about 30 seconds, so don't
+type meanwhile.
 
 ## Donations
 

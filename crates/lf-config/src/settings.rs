@@ -1,6 +1,7 @@
 //! `config.toml`: parsing, per-app lookup, and edits that keep the user's comments.
 
 use crate::hotkey::Trigger;
+use crate::start::{self, Start};
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -14,6 +15,8 @@ const APP_DEFAULTS: &str = include_str!("../../../data/app_defaults.toml");
 pub struct Config {
     pub general: General,
     pub hotkeys: Hotkeys,
+    #[serde(deserialize_with = "start_table")]
+    pub start: Start,
     apps: BTreeMap<String, AppTable>,
 }
 
@@ -86,6 +89,10 @@ fn trigger_or_off<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Trigger>, D:
         return Ok(None);
     }
     s.parse().map(Some).map_err(serde::de::Error::custom)
+}
+
+fn start_table<'de, D: Deserializer<'de>>(d: D) -> Result<Start, D::Error> {
+    start::Table::deserialize(d)?.try_into().map_err(serde::de::Error::custom)
 }
 
 fn some_trigger_or_off<'de, D: Deserializer<'de>>(

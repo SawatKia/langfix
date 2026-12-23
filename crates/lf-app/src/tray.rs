@@ -1,9 +1,9 @@
 //! Tray icon, menu and notifications, and the program's main loop.
 
-use crate::icon;
 use crate::settings_file::SettingsFile;
 use crate::worker::Worker;
-use lf_config::{conflicts, Config, ConfigError, Trigger, Value, PRESETS};
+use crate::{icon, start, start_dialog};
+use lf_config::{conflicts, Config, ConfigError, Start, Trigger, Value, PRESETS};
 use lf_hook::win::Shared;
 use lf_hook::Recorded;
 use std::cell::RefCell;
@@ -11,10 +11,13 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WPARAM,
+    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, WAIT_OBJECT_0,
+    WPARAM,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::Threading::{
+    CreateMutexW, OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+};
 use windows::Win32::UI::Shell::{
     ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD,
     NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
@@ -38,11 +41,13 @@ const ID_NOTIFY: usize = 3;
 const ID_OPEN: usize = 4;
 const ID_QUIT: usize = 5;
 const ID_RECORD: usize = 6;
+const ID_START: usize = 7;
 const ID_PRESET: usize = 100;
 
 enum Message {
     Notify(String),
     Recorded(Recorded),
+    Start(Start),
     HookFailed(String),
 }
 
@@ -61,6 +66,8 @@ struct Tray {
     window: HWND,
     shared: Arc<Shared>,
     file: SettingsFile,
+    /// What Windows was last told about starting LangFix.
+    start: Start,
     icons: [HICON; 2],
     record_ticks: u32,
     taskbar_created: u32,
@@ -131,16 +138,39 @@ impl Tray {
     fn apply(&mut self, result: Result<Config, ConfigError>) {
         match result {
             Ok(config) => {
+                let start = config.start;
                 self.shared.set_config(config);
                 self.refresh(NIM_MODIFY);
+                if start != self.start {
+                    // Edited in the file. The tray menu tells Windows before it saves.
+                    self.start = start;
+                    if let Err(e) = start::apply(start) {
+                        self.notify(&format!("Can't start LangFix {start}: {e}"));
+                    }
+                }
             }
             Err(e) => self.notify(&format!("config.toml not loaded, {e}. The last settings stay.")),
         }
     }
 
     fn set(&mut self, section: &str, key: &str, value: impl Into<Value>) {
-        let result = self.file.set(section, key, value);
+        let result = self.file.set(section, vec![(key, value.into())]);
         self.apply(result);
+    }
+
+    fn set_start(&mut self, start: Start) {
+        if let Err(e) = start::apply(start) {
+            self.notify(&format!("Nothing changed: {e}"));
+            return;
+        }
+        self.start = start;
+        let values = start.settings().into_iter().map(|(k, v)| (k, v.into())).collect();
+        let result = self.file.set("start", values);
+        self.apply(result);
+        self.notify(&match start {
+            Start::Off => "LangFix starts only when you open it".to_string(),
+            _ => format!("Windows starts LangFix {start}"),
+        });
     }
 
     fn set_hotkey(&mut self, trigger: Trigger) {
@@ -189,6 +219,8 @@ impl Tray {
                 ID_NOTIFY,
                 w!("&Notify after converting"),
             );
+            let start = format!("S&tart by itself: {}…", config.start);
+            let _ = AppendMenuW(menu, MF_STRING, ID_START, &HSTRING::from(start));
             let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("Open &settings file"));
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
             let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("&Quit"));
@@ -217,6 +249,13 @@ impl Tray {
             ID_ENABLED => self.set("general", "enabled", !general.enabled),
             ID_NOTIFY => self.set("general", "notify_on_convert", !general.notify_on_convert),
             ID_OPEN => self.open_settings(),
+            ID_START => {
+                let window = self.window.0 as isize;
+                let done = move |start| post(window, Message::Start(start));
+                if let Err(e) = start_dialog::show(self.start, start::now(), done) {
+                    self.notify(&e.message());
+                }
+            }
             ID_RECORD => {
                 self.record_ticks = 0;
                 self.shared.start_recording();
@@ -289,6 +328,7 @@ impl Tray {
                         Recorded::Cancelled => self.notify("The hotkey stays as it was"),
                     }
                 }
+                Message::Start(start) => self.set_start(start),
                 Message::HookFailed(e) => {
                     self.notify(&format!("LangFix can't see the keyboard: {e}"));
                 }
@@ -331,16 +371,41 @@ unsafe extern "system" fn window_proc(
         }
         return LRESULT(0);
     }
+    if message == WM_CLOSE {
+        // From `langfix.exe --quit`. SAFETY: ends the loop in `run`.
+        unsafe { PostQuitMessage(0) };
+        return LRESULT(0);
+    }
     // SAFETY: passes the arguments on unchanged.
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
 
-pub fn run() -> Result<(), String> {
+/// Asks a running LangFix to quit. Returns true once none is running.
+pub fn quit_running() -> bool {
+    // SAFETY: plain calls. The handle is closed.
+    unsafe {
+        let Ok(window) = FindWindowW(w!("LangFix"), None) else { return true };
+        let mut process = 0;
+        GetWindowThreadProcessId(window, Some(&mut process));
+        let handle = OpenProcess(PROCESS_SYNCHRONIZE, false, process);
+        let _ = PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0));
+        let Ok(handle) = handle else { return false };
+        let gone = WaitForSingleObject(handle, 5_000) == WAIT_OBJECT_0;
+        let _ = CloseHandle(handle);
+        gone
+    }
+}
+
+/// `scheduled`: Windows started this copy, so it gives way without a word to a running one.
+pub fn run(scheduled: bool) -> Result<(), String> {
     let text = |e: windows::core::Error| e.message();
     // SAFETY: the mutex lives until the process ends, which is its purpose.
     let _only_one = unsafe {
         let mutex = CreateMutexW(None, false, w!("LangFix.SingleInstance")).map_err(text)?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            if scheduled {
+                return Ok(());
+            }
             return Err("LangFix is already running. Look for its icon in the tray.".into());
         }
         mutex
@@ -381,6 +446,7 @@ pub fn run() -> Result<(), String> {
     };
     let raw = window.0 as isize;
 
+    let start = config.start;
     let (send, receive) = mpsc::channel();
     let shared = Shared::new(config, send, lf_inject::MAGIC, move |done| {
         post(raw, Message::Recorded(done));
@@ -402,6 +468,7 @@ pub fn run() -> Result<(), String> {
         window,
         shared,
         file,
+        start,
         icons: [icon::draw(false).map_err(text)?, icon::draw(true).map_err(text)?],
         record_ticks: 0,
         // SAFETY: a static string.
@@ -422,8 +489,10 @@ pub fn run() -> Result<(), String> {
         SetTimer(Some(window), TIMER_FILE, FILE_MS, None);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+            if !start_dialog::handles(&msg) {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
         }
     }
     if let Some(tray) = TRAY.take() {

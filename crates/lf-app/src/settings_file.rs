@@ -45,15 +45,16 @@ impl SettingsFile {
         Config::parse(&text)
     }
 
-    /// Changes one setting, keeping the rest of the file and its comments.
+    /// Changes settings in one section, keeping the rest of the file and its comments.
     pub fn set(
         &mut self,
         section: &str,
-        key: &str,
-        value: impl Into<lf_config::Value>,
+        values: Vec<(&str, lf_config::Value)>,
     ) -> Result<Config, ConfigError> {
-        let text = fs::read_to_string(&self.path).map_err(|e| io_error("read", e))?;
-        let new = set_value(&text, section, key, value)?;
+        let mut new = fs::read_to_string(&self.path).map_err(|e| io_error("read", e))?;
+        for (key, value) in values {
+            new = set_value(&new, section, key, value)?;
+        }
         let config = Config::parse(&new)?;
         // Write beside it and swap, so a crash can't leave half a file.
         let temp = self.path.with_extension("toml.tmp");

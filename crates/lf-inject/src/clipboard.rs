@@ -264,9 +264,11 @@ pub(crate) fn read_copied(owner: isize) -> Result<Option<String>, ClipError> {
     }
     let bytes = clip.bytes(CF_UNICODETEXT).ok_or(ClipError::Failed)?;
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|b| u16::from_le_bytes([b[0], b[1]]))
-        .take_while(|&u| u != 0)
+        .as_chunks()
+        .0
+        .iter()
+        .map(|&pair| u16::from_le_bytes(pair))
+        .take_while(|&unit| unit != 0)
         .collect();
     let text = String::from_utf16_lossy(&units);
     Ok((!text.is_empty()).then_some(text))

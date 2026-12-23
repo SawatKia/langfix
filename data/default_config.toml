@@ -23,6 +23,18 @@ main = "Shift+Enter"
 # Convert everything typed since the last click, Enter, or arrow key.
 convert_line = "off"
 
+[start]
+# When Windows starts LangFix by itself. Easier to set from the tray menu.
+#
+#   "off"      never
+#   "logon"    when you sign in to Windows
+#   "daily"    every day at `time`
+#   "once"     one time, on `date` at `time`
+when = "off"
+time = "08:30"
+# Year-month-day, with the Gregorian year.
+date = "2027-01-01"
+
 # Settings for one app, by its .exe name. All fields are optional.
 #
 # [apps."LINE.exe"]
