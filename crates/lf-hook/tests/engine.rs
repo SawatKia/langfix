@@ -67,7 +67,7 @@ impl Desk {
             self.actions.push(action);
             if let Action::Typed(scope) = action {
                 let edit = self.engine.take_edit(scope).expect("an action has an edit");
-                for _ in 0..edit.delete {
+                for _ in 0..edit.replaced.chars().count() {
                     self.doc.pop().expect("never deletes more than was typed");
                 }
                 self.doc.push_str(&edit.insert);
@@ -592,4 +592,32 @@ fn key_positions_do_not_depend_on_language() {
     // Numpad divide shares its scan code with `/` and differs only by the prefix.
     let ev = KeyEvent { vk: 0x6F, scan: 0x35, extended: true, down: true, time: 0 };
     assert_eq!(ev.pressed(), Pressed::Key(Key::Vk(0x6F)));
+}
+
+#[test]
+fn counts_only_what_arrived() {
+    let count = |replaced: &str, before: &str| {
+        Edit { replaced: replaced.into(), insert: String::new(), to: EN }.count_before(before)
+    };
+    assert_eq!(count("้ำสสน", "้ำสสน"), 5);
+    assert_eq!(count("้ำสสน", "สสน"), 3);
+    assert_eq!(count("ไ้ฟะ ", "hi ไฟะ "), 4);
+    assert_eq!(count("้", "ก "), 0);
+    assert_eq!(count("สวัสดี", ""), 0);
+}
+
+proptest! {
+    /// Whichever characters the text box ignored, exactly the others are removed.
+    #[test]
+    fn removes_what_arrived_and_nothing_else(
+        keys in prop::collection::vec((prop::sample::select(KeyPos::ALL), any::<bool>()), 0..20),
+    ) {
+        let typed = keys.iter().filter(|(p, _)| *p != KeyPos::Space);
+        let typed: Vec<char> = typed.map(|&(p, _)| TH.char_at(p, false)).collect();
+        let arrived: String =
+            typed.iter().zip(&keys).filter(|(_, (_, kept))| *kept).map(|(c, _)| c).collect();
+        let edit = Edit { replaced: typed.iter().collect(), insert: String::new(), to: EN };
+        let before = format!("เดิม {arrived}");
+        prop_assert_eq!(edit.count_before(&before), arrived.chars().count());
+    }
 }

@@ -43,9 +43,16 @@ impl Worker {
             (e.window() == focus.window).then(|| e.take_edit(scope)).flatten()
         });
         let Some(edit) = edit else { return Ok(()) };
+        let typed = edit.replaced.chars().count();
+        // Only Thai can have been typed without arriving.
+        let delete = match edit.to {
+            LayoutId::ThKedmanee => typed,
+            LayoutId::EnUs => lf_ctx::text_before_caret(&focus, typed)
+                .map_or(typed, |before| edit.count_before(&before)),
+        };
         let held = || self.shared.held();
         let injector = Injector { owner: self.window, held: &held };
-        injector.replace_typed(edit.delete, &edit.insert, app.inject)?;
+        injector.replace_typed(delete, &edit.insert, app.inject)?;
         self.done(&focus, edit.to);
         Ok(())
     }

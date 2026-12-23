@@ -51,6 +51,9 @@ the file when you save it. The comments in it explain every setting.
 - Windows that run as administrator can't be edited, because Windows blocks it.
 - Programs that send key presses themselves, such as key remappers, make LangFix forget the
   current word. Set `accept_injected_keys = true` if you use one.
+- Some apps ignore Thai letters that can't follow each other, so part of an English word typed on the
+  Thai keyboard never arrives. LangFix handles this in standard Windows text boxes. In an app that
+  draws its own text and does the same, it could remove a few characters too many. Undo with Ctrl+Z.
 - Thai Pattachote and English layouts other than QWERTY are ignored.
 
 ## Privacy

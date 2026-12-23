@@ -13,13 +13,15 @@ use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
     PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows::Win32::UI::Controls::{EM_GETLINE, EM_GETSEL, EM_LINEFROMCHAR, EM_LINEINDEX};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, GetKeyboardLayoutList, MapVirtualKeyExW, ToUnicodeEx, HKL,
     MAPVK_VSC_TO_VK_EX, VK_CAPITAL, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowLongW, GetWindowThreadProcessId,
-    PostMessageW, ES_PASSWORD, GUITHREADINFO, GWL_STYLE, WM_INPUTLANGCHANGEREQUEST,
+    PostMessageW, SendMessageTimeoutW, ES_PASSWORD, GUITHREADINFO, GWL_STYLE, SMTO_ABORTIFHUNG,
+    WM_INPUTLANGCHANGEREQUEST,
 };
 
 /// The window that gets the user's key presses.
@@ -120,19 +122,68 @@ pub fn is_out_of_reach(process: u32) -> bool {
     }
 }
 
+fn class_name(control: isize) -> String {
+    let mut class = [0u16; 64];
+    // SAFETY: the buffer carries its length.
+    let len = unsafe { GetClassNameW(hwnd(control), &mut class) };
+    String::from_utf16_lossy(&class[..len.max(0) as usize]).to_ascii_lowercase()
+}
+
 /// A classic Windows password box. Password fields in browsers and in apps that draw their own
 /// controls are not recognised until P6.2.
 pub fn is_password_box(focus: &Focus) -> bool {
-    let mut class = [0u16; 64];
-    // SAFETY: plain queries on a window handle.
-    let (len, style) = unsafe {
-        (
-            GetClassNameW(hwnd(focus.control), &mut class),
-            GetWindowLongW(hwnd(focus.control), GWL_STYLE),
+    // SAFETY: a plain query on a window handle.
+    let style = unsafe { GetWindowLongW(hwnd(focus.control), GWL_STYLE) };
+    style & ES_PASSWORD != 0 && class_name(focus.control).contains("edit")
+}
+
+/// Sends a message to a control of another program, which may be hanging.
+fn ask(control: isize, message: u32, wparam: usize, lparam: isize) -> Option<usize> {
+    let mut result = 0;
+    // SAFETY: Windows copies the buffers of these standard messages between programs.
+    let ok = unsafe {
+        SendMessageTimeoutW(
+            hwnd(control),
+            message,
+            WPARAM(wparam),
+            LPARAM(lparam),
+            SMTO_ABORTIFHUNG,
+            200,
+            Some(&mut result),
         )
     };
-    let class = String::from_utf16_lossy(&class[..len.max(0) as usize]).to_ascii_lowercase();
-    class.contains("edit") && style & ES_PASSWORD != 0
+    (ok.0 != 0).then_some(result)
+}
+
+/// At least `want` characters before the caret, or all there are. `None` when the control is not
+/// a standard Windows text box, or has text selected.
+pub fn text_before_caret(focus: &Focus, want: usize) -> Option<String> {
+    const LINE: usize = 2048;
+    let control = focus.control;
+    if !class_name(control).contains("edit") {
+        return None;
+    }
+    let (mut start, mut end) = (0u32, 0u32);
+    ask(control, EM_GETSEL, &raw mut start as usize, &raw mut end as isize)?;
+    if start != end {
+        return None;
+    }
+    let mut line = ask(control, EM_LINEFROMCHAR, start as usize, 0)?;
+    let mut column = (start as usize).checked_sub(ask(control, EM_LINEINDEX, line, 0)?)?;
+    let mut text = String::new();
+    // A long word can be wrapped over several lines.
+    loop {
+        let mut buf = [0u16; LINE];
+        buf[0] = LINE as u16; // The size goes in where the text comes out.
+        let len = ask(control, EM_GETLINE, line, buf.as_mut_ptr() as isize)?.min(LINE);
+        let part = String::from_utf16_lossy(&buf[..len.min(column)]);
+        text.insert_str(0, part.trim_end_matches(['\r', '\n']));
+        if line == 0 || text.chars().count() >= want {
+            return Some(text);
+        }
+        line -= 1;
+        column = LINE;
+    }
 }
 
 /// How well an installed keyboard matches one of the built-in tables.

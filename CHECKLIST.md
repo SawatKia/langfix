@@ -17,9 +17,6 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` blocked on a fork
 
 - Phase: P2
 - Next task: P2.9, on a real Windows PC. Nothing else in P2 is left to write.
-- Waiting on GitHub: P0.3 needs one CI run on both OSes.
-- Waiting on Windows: P2.5 (switching the input language) could not be tried in Wine, which has no
-  Thai keyboard. Check it during P2.9.
 - Last updated: 2026-12-23
 
 ## Blocked / forks
@@ -41,10 +38,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` blocked on a fork
 ## P0 — Repo and scaffolding
 - [x] P0.1 Cargo workspace + stub crates
 - [x] P0.2 Dual licence + README skeleton (no personal real name)
-- [~] P0.3 CI: Linux (pure crates) + Windows (all)
+- [x] P0.3 CI: Linux (pure crates) + Windows (all)
 - [x] P0.4 Python `tools/` uv project + pytest + ruff
 - [x] P0.5 docs/PRIVACY.md
-- [ ] **Done when:** CI green on both OSes
+- [x] **Done when:** CI green on both OSes
 
 ## P1 — Layout engine
 - [x] P1.1 Layout data model by physical key
@@ -60,7 +57,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[?]` blocked on a fork
 - [x] P2.2 Rolling buffer, reset on focus/mouse
 - [x] P2.3 Read current input layout of foreground thread
 - [x] P2.4 Inject: SendInput unicode + clipboard strategy (restore clipboard)
-- [~] P2.5 Switch input layout after convert
+- [x] P2.5 Switch input layout after convert
 - [x] P2.6 Hotkey engine in hook: Combo / ModTap / DoubleTap / SingleKey, pass-through, string grammar, per-app override
 - [x] P2.6b Hotkey picker: presets + Record mode + conflict warnings
 - [x] P2.7 Tray + optional toast
@@ -85,11 +82,13 @@ How to fill it, with Thai and English both installed:
 
 1. Run `lf-cli diagnose` first. It should say that all keys match for both keyboards.
 2. Last word: in English, type `l;ylfu` and press the hotkey. It must become `สวัสดี`, and the next
-   key must type Thai. Press again: it must go back. Then the same from Thai with `ไ้ฟะ`.
-3. Selection: select a few words and press the hotkey. Afterwards paste: the old clipboard must
+   key must type Thai. Press again: it must go back.
+3. Word most of all: on the Thai keyboard, type `ok hello` and press the hotkey. Windows text boxes
+   ignore Thai letters that can't follow each other. If the app does too, `ok` loses letters.
+4. Selection: select a few words and press the hotkey. Afterwards paste: the old clipboard must
    still be there, also after copying a picture or Excel cells first.
-4. Hotkey with nothing typed: the app must do what it normally does with that key.
-5. Then hold and release Shift, Ctrl and Alt and type a little. Nothing may be stuck.
+5. Hotkey with nothing typed: the app must do what it normally does with that key.
+6. Then hold and release Shift, Ctrl and Alt and type a little. Nothing may be stuck.
 
 Also try once: the grave key as language switch, Caps Lock on while typing Thai, each preset.
 
@@ -181,7 +180,7 @@ Format: `YYYY-MM-DD | task | result | note`
 - 2026-11-30 | — | plan created | PROJECT.md, IMPLEMENTATION_PLAN.md, CHECKLIST.md; implementation not started
 - 2026-12-01 | — | plan updated | auto/manual/revert hotkey (D5), learning engine (D6, phase PL), Free/Pro tiering fork F-TIER (D7)
 - 2026-12-01 | — | plan updated | F-TIER = open core; rules.toml + rule manager open to all (D8); hotkey presets + custom recording (P2.6/P2.6b)
-- 2026-12-23 | P0.1-P0.5 | done except a CI run | 12 crates, the later ones as stubs. Edit P0.3 to done after the first green run
+- 2026-12-23 | P0.1-P0.5 | done except a CI run | 12 crates, the later ones as stubs. CI green on both OSes the same day
 - 2026-12-23 | P1.1-P1.6 | done | Thai table also compared with the XKB Thai layout of Linux: all 47 keys agree. Two examples in the plan were wrong and are fixed: `what` is `ไ้ฟะ`, and `eft` is `ำดะ`
 - 2026-12-23 | P2.1-P2.8 | written, tested in Wine only | `langfix.exe` passes `crates/lf-app/tests/end_to_end.rs` in Wine 9 with an English keyboard. No real Windows app tried
 - 2026-12-23 | P2.2 | differs from plan | window changes are noticed by comparing the front window at each key press, not with a WinEvent. That event arrives late and could wipe the first letters typed
@@ -190,3 +189,5 @@ Format: `YYYY-MM-DD | task | result | note`
 - 2026-12-23 | P2.2 | added | Thai Windows often switches language with the grave key, which then types nothing. LangFix reads that setting, so it does not delete one character too many
 - 2026-12-23 | P2.6 | question for the maintainer | `Shift+Enter` right after a word converts it, also when a new line was meant (LINE, Slack). Unavoidable in manual mode. Keep it as the default?
 - 2026-12-23 | P8.2 | part done early, asked by the maintainer | tray menu "Start by itself": at sign-in (Run entry), daily or once (scheduled task). `scripts\` has dev, test, build, install and update for Windows. Zip, MSI and uninstall are still open
+- 2026-12-23 | P2.1-P2.8 | pass on real Windows in CI | also Thai typing, language switching and Caps Lock, with the Thai keyboard of Windows. All 96 characters of the table agree with it
+- 2026-12-23 | P2.4 | bug found and fixed | Windows text boxes drop illegal Thai sequences: `hello` on the Thai keyboard shows `สสน`. LangFix counted the dropped letters and removed too much. It now reads the text box before removing. Word and other apps with their own text engine are not covered, see P2.9

@@ -490,10 +490,15 @@ fn end_to_end() {
         step("English typed on the Thai keyboard");
         d.clear();
         type_keys("hello what");
-        d.expect("้ำสสน ไ้ฟะ");
+        // The text box ignores the letters that Thai doesn't allow there.
+        d.expect("สสน ไฟะ");
         press("RCtrl");
-        d.expect("้ำสสน what");
+        d.expect("สสน what");
         wait_until("the keyboard is English", || language() == english);
+        press("RCtrl");
+        d.expect("สสน ไฟะ");
+        press("RCtrl");
+        d.expect("สสน what");
 
         step("Caps Lock and Shift on the Thai keyboard");
         // SAFETY: a loaded layout.

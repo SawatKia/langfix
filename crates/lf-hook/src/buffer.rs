@@ -48,12 +48,26 @@ pub enum Scope {
     Line,
 }
 
-/// Replace the last `delete` characters with `insert`, which reads as typed on `to`.
+/// Replace `replaced`, which stands right before the caret, with `insert`, which reads as typed
+/// on `to`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Edit {
-    pub delete: usize,
+    pub replaced: String,
     pub insert: String,
     pub to: LayoutId,
+}
+
+impl Edit {
+    /// How many characters to remove, given what really stands before the caret.
+    ///
+    /// Windows text boxes ignore a Thai character that can't follow the one before it. English
+    /// typed on the Thai keyboard is full of those: `hello` gives `้ำสสน`, and only `สสน` arrives.
+    /// So this counts the characters that did arrive, from the caret backwards, and never goes
+    /// past them.
+    pub fn count_before(&self, before: &str) -> usize {
+        let mut actual = before.chars().rev().peekable();
+        self.replaced.chars().rev().filter(|c| actual.next_if_eq(c).is_some()).count()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -113,14 +127,15 @@ impl Buffer {
         let (n, from) = self.span(scope)?;
         let to = from.other();
         let start = self.strokes.len() - n;
+        let text = |strokes: &[Stroke]| strokes.iter().map(|s| s.text()).collect();
+        let replaced = text(&self.strokes[start..]);
         for stroke in &mut self.strokes[start..] {
             if let Stroke::Key { layout, .. } = stroke {
                 *layout = to;
             }
         }
         self.flipped = Some(n);
-        let insert = self.strokes[start..].iter().map(|s| s.text()).collect();
-        Some(Edit { delete: n, insert, to })
+        Some(Edit { replaced, insert: text(&self.strokes[start..]), to })
     }
 
     /// Takes over a selection that was just replaced by `text`, so that it can be flipped back.
