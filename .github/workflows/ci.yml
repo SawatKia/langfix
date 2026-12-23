@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+      - run: call scripts\test.bat
+      - run: call scripts\build.bat
+      - run: target\release\lf-cli.exe diagnose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: langfix-windows
+          path: |
+            target/release/langfix.exe
+            target/release/lf-cli.exe
+      - name: Scheduled start
+        run: cargo test --locked -p lf-app --bin langfix -- --ignored
+      - name: End-to-end test
+        timeout-minutes: 5
+        run: cargo test --locked -p lf-app --test end_to_end -- --ignored --nocapture
+      - name: install.bat and update.bat
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/ci-install-check.ps1
+
+  tools:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest

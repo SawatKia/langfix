@@ -1,0 +1,78 @@
+# Shortcuts that a LangFix hotkey may collide with. Used only to warn, never to block.
+# `keys` uses the same grammar as config.toml.
+
+[[shortcut]]
+keys = "Alt+Shift:tap"
+what = "Windows: switch input language"
+[[shortcut]]
+keys = "Ctrl+Shift:tap"
+what = "Windows: switch keyboard layout"
+[[shortcut]]
+keys = "Win+Space"
+what = "Windows: switch input language"
+[[shortcut]]
+keys = "`"
+what = "Thai Windows: commonly used to switch input language"
+[[shortcut]]
+keys = "Win:tap"
+what = "Windows: opens Start"
+[[shortcut]]
+keys = "Alt+Tab"
+what = "Windows: switch window"
+[[shortcut]]
+keys = "Alt+Esc"
+what = "Windows: switch window"
+[[shortcut]]
+keys = "Ctrl+Esc"
+what = "Windows: opens Start"
+[[shortcut]]
+keys = "Alt+F4"
+what = "Windows: close window"
+[[shortcut]]
+keys = "Win+V"
+what = "Windows: clipboard history"
+[[shortcut]]
+keys = "Shift+Enter"
+what = "LINE, Slack, Teams, ChatGPT: new line without sending"
+[[shortcut]]
+keys = "Shift+Space"
+what = "Excel: select the row"
+[[shortcut]]
+keys = "Ctrl+Space"
+what = "Excel: select the column. Code editors: autocomplete"
+[[shortcut]]
+keys = "Ctrl+;"
+what = "Excel: insert today's date"
+[[shortcut]]
+keys = "Ctrl+Enter"
+what = "Mail and chat apps: send"
+[[shortcut]]
+keys = "Ctrl+C"
+what = "Copy"
+[[shortcut]]
+keys = "Ctrl+V"
+what = "Paste"
+[[shortcut]]
+keys = "Ctrl+X"
+what = "Cut"
+[[shortcut]]
+keys = "Ctrl+Z"
+what = "Undo"
+[[shortcut]]
+keys = "Ctrl+S"
+what = "Save"
+[[shortcut]]
+keys = "Ctrl+A"
+what = "Select all"
+[[shortcut]]
+keys = "F1"
+what = "Help in most apps"
+[[shortcut]]
+keys = "F2"
+what = "Rename (Explorer), edit cell (Excel)"
+[[shortcut]]
+keys = "F5"
+what = "Refresh in browsers, run in code editors"
+[[shortcut]]
+keys = "Shift:double"
+what = "JetBrains IDEs: search everywhere"

@@ -80,7 +80,7 @@ Goal: a lossless, bidirectional conversion between TH Kedmanee and EN-US.
 - P1.2 Tables for EN-US and TH Kedmanee including Shift. The tables live in `layouts/*.toml` and are loaded via `include_str!` and parsed at build time with `build.rs` (no hand-written match arms).
 - P1.3 `convert(s, from, to) -> String`, char by char through the physical key. Unmapped chars pass through unchanged.
 - P1.4 `detect_layout_of(s) -> Option<LayoutId>` by script ranges (for selection conversion when the layout is unknown).
-- P1.5 Tests: the round-trip property (`convert(convert(s,a,b),b,a)==s` for mappable s) with proptest; golden cases (`l;ylfu` ↔ `สวัสดี`, `้ําพะ` ↔ `what`); Thai digit row; quotes and brackets.
+- P1.5 Tests: the round-trip property (`convert(convert(s,a,b),b,a)==s` for mappable s) with proptest; golden cases (`l;ylfu` ↔ `สวัสดี`, `ไ้ฟะ` ↔ `what`); Thai digit row; quotes and brackets.
 - P1.6 `lf-cli convert --from en --to th "text"`.
 
 Done when: the round-trip proptest passes 10k cases and the golden file passes.

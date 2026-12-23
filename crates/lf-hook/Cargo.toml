@@ -1,0 +1,19 @@
+[package]
+name = "lf-hook"
+description = "Key events, typed buffer, hotkey engine, Windows low-level hooks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+lf-config.workspace = true
+lf-layout.workspace = true
+
+[dev-dependencies]
+proptest = "1.12.0"
+
+[target."cfg(windows)".dependencies]
+lf-ctx.workspace = true
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_SystemInformation"] }

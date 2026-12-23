@@ -1,0 +1,10 @@
+[package]
+name = "lf-ortho"
+description = "Thai and English orthography validators (stub until P4)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]

@@ -1,0 +1,10 @@
+[package]
+name = "lf-dict"
+description = "Dictionary pack runtime (stub until P3)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]

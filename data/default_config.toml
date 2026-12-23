@@ -1,0 +1,44 @@
+# LangFix settings. LangFix reloads this file within a few seconds of saving it.
+# If an edit has a mistake, LangFix says which line and keeps the last good settings.
+
+[general]
+enabled = true
+# Show a notification after each conversion.
+notify_on_convert = false
+# After converting, also switch the keyboard to the language of the converted text.
+switch_layout = true
+# Also count key presses sent by other programs (key remappers, macro tools) as typing.
+accept_injected_keys = false
+
+[hotkeys]
+# Convert the last word, or the selected text. Press again to flip back.
+#
+#   "Shift+Enter"      keys pressed together
+#   "Ctrl+Alt:tap"     modifiers pressed and released on their own
+#   "Shift:double"     the same key twice, quickly
+#   "CapsLock"         a single key
+#
+# Add L or R for one side only: "RAlt:tap", "LCtrl+;". Use "off" for no hotkey.
+main = "Shift+Enter"
+# Convert everything typed since the last click, Enter, or arrow key.
+convert_line = "off"
+
+[start]
+# When Windows starts LangFix by itself. Easier to set from the tray menu.
+#
+#   "off"      never
+#   "logon"    when you sign in to Windows
+#   "daily"    every day at `time`
+#   "once"     one time, on `date` at `time`
+when = "off"
+time = "08:30"
+# Year-month-day, with the Gregorian year.
+date = "2027-01-01"
+
+# Settings for one app, by its .exe name. All fields are optional.
+#
+# [apps."LINE.exe"]
+# main = "Shift+Backspace"   # another hotkey here, or "off"
+# inject = "clipboard"       # "sendinput" (default) or "clipboard", if typing into the app fails
+# selection = false          # never look for selected text in this app
+# enabled = false            # turn LangFix off in this app
