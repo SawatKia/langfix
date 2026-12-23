@@ -41,8 +41,8 @@ fn key(name: &str, down: bool) {
         None => {
             let c = name.chars().next().unwrap();
             let pos = lf_layout::KeyPos::from_us_char(c).unwrap();
-            // SAFETY: plain lookup.
-            let vk = unsafe { VkKeyScanW(c as u16) } as u16 & 0xFF;
+            // SAFETY: plain lookup, in the current input language.
+            let vk = unsafe { MapVirtualKeyW(pos.scan() as u32, MAPVK_VSC_TO_VK) } as u16;
             (vk, pos.scan(), false)
         }
     };
@@ -449,6 +449,67 @@ fn end_to_end() {
             wait_until(saved, || fs::read_to_string(&d.config).unwrap().contains(saved));
             assert_eq!((in_run(), in_tasks()), (run, task), "{saved}");
         }
+    }
+
+    if !is_wine() {
+        step("knows the Thai keyboard of Windows");
+        // SAFETY: static strings. Thai comes with every Windows, and this loads it until sign-out.
+        let (english, thai) = unsafe {
+            (
+                LoadKeyboardLayoutW(w!("00000409"), KLF_ACTIVATE).unwrap(),
+                LoadKeyboardLayoutW(w!("0000041e"), KLF_NOTELLSHELL).unwrap(),
+            )
+        };
+        let layouts = lf_ctx::installed_layouts();
+        for layout in lf_layout::LayoutId::ALL {
+            let found = layouts.iter().filter_map(|(_, l)| l.as_ref()).find(|(l, _)| *l == layout);
+            let (_, probe) = found.unwrap_or_else(|| panic!("{layout:?} is installed"));
+            assert_eq!((probe.answered, &probe.mismatches), (96, &vec![]), "{layout:?}");
+            assert_eq!(probe.caps, Some(layout.caps_mode()), "{layout:?}");
+        }
+
+        step("switches the input language along with the text");
+        // SAFETY: asks about this thread.
+        let language = || unsafe { GetKeyboardLayout(0) };
+        d.use_config("main = \"RCtrl:tap\"", "");
+        d.clear();
+        assert_eq!(language(), english);
+        type_keys("l;ylfu");
+        press("RCtrl");
+        d.expect("สวัสดี");
+        wait_until("the keyboard is Thai", || language() == thai);
+        type_keys("8iy[ ");
+        d.expect("สวัสดีครับ ");
+        press("RCtrl");
+        d.expect("l;ylfu8iy[ ");
+        wait_until("the keyboard is English", || language() == english);
+        press("RCtrl");
+        d.expect("สวัสดีครับ ");
+        wait_until("the keyboard is Thai again", || language() == thai);
+
+        step("English typed on the Thai keyboard");
+        d.clear();
+        type_keys("hello what");
+        d.expect("้ำสสน ไ้ฟะ");
+        press("RCtrl");
+        d.expect("้ำสสน what");
+        wait_until("the keyboard is English", || language() == english);
+
+        step("Caps Lock and Shift on the Thai keyboard");
+        // SAFETY: a loaded layout.
+        unsafe { ActivateKeyboardLayout(thai, KLF_ACTIVATE) }.unwrap();
+        d.clear();
+        press("Shift+l");
+        press("CapsLock");
+        type_keys("l4");
+        press("CapsLock");
+        d.expect("ศศ๓");
+        press("RCtrl");
+        d.expect("LL4");
+        press("RCtrl");
+        d.expect("ศศ๓");
+        // SAFETY: a loaded layout.
+        unsafe { ActivateKeyboardLayout(english, KLF_ACTIVATE) }.unwrap();
     }
 
     step("types nothing after it is switched off");
