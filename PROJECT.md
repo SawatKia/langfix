@@ -171,7 +171,7 @@ learned_at = 2026-12-01
 hits   = 4
 
 [[rule]]
-keys   = "eft"         # "ำะ" on Thai layout vs "eft" in English
+keys   = "eft"         # "ำดะ" on Thai layout vs "eft" in English
 typed  = "en"
 action = "keep"
 apps   = ["Code.exe", "WindowsTerminal.exe"]

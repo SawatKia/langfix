@@ -1,0 +1,16 @@
+[package]
+name = "lf-layout"
+description = "Physical-key layout tables and text conversion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[build-dependencies]
+toml = "1.2.3"
+
+[dev-dependencies]
+proptest = "1.12.0"
