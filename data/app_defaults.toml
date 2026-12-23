@@ -1,0 +1,25 @@
+# Built-in per-app settings. The user's config.toml overrides them field by field.
+#
+# Terminals: LangFix finds a selection by sending Ctrl+C, and with nothing selected a terminal
+# takes that as "stop the running program". So it never looks for a selection there.
+
+[apps."WindowsTerminal.exe"]
+selection = false
+[apps."OpenConsole.exe"]
+selection = false
+[apps."conhost.exe"]
+selection = false
+[apps."cmd.exe"]
+selection = false
+[apps."powershell.exe"]
+selection = false
+[apps."pwsh.exe"]
+selection = false
+[apps."wezterm-gui.exe"]
+selection = false
+[apps."alacritty.exe"]
+selection = false
+[apps."mintty.exe"]
+selection = false
+[apps."putty.exe"]
+selection = false
